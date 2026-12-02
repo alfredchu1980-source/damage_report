@@ -1,4 +1,8 @@
+# requirements.txt
 streamlit
+pandas
+supabase
 requests
-pyzbar
-Pillow
+PyJWT
+cryptography
+openpyxl
