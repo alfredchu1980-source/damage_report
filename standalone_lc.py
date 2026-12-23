@@ -246,6 +246,8 @@ is_admin_logged_in = str(st.session_state.get("role", ROLE_OPERATOR)).strip().lo
 if is_admin_logged_in and not IS_CLOUD_ENV:
     start_internal_hourly_scheduler()
 
+api_err_placeholder = None
+
 with st.sidebar:
     st.title("🛡️ 最後防線")
     st.caption("☁️ 雲端線上作業版 (HKT)" if IS_CLOUD_ENV else "🖥️ 獨立本機高速作業版 (HKT)")
@@ -283,16 +285,13 @@ with st.sidebar:
                 f"⚠️ 上次同步：{sched['last_run_hk'][-8:]}（部分店鋪異常）\n\n"
                 f"寫入 **{sched['last_total']}** 筆｜下次：**{sched['next_run_hk']}**"
             )
-            failed_401_stores = _extract_401_failed_stores(sched.get("last_error", ""))
-            if failed_401_stores:
-                st.error(
-                    f"🚨 **API 連線失敗 (HTTP 401)**：\n\n"
-                    f"{'、'.join(failed_401_stores)}"
-                )
         elif sched["last_status"] == "ERROR":
             st.error(f"❌ 同步失敗：{sched['last_error']}")
         else:
             st.caption(f"排程已待命｜下次同步：**{sched['next_run_hk']}**")
+
+        # 預留動態位置，等右側手動同步完成後即時填入最新 HTTP 401 名單
+        api_err_placeholder = st.empty()
     else:
         st.markdown("##### 🔒 自動排程狀態")
         st.caption("目前為 **Operator** 模式，已關閉背景自動抓單；如需即時補抓可使用上方手動同步面板。")
@@ -301,4 +300,16 @@ with st.sidebar:
     st.caption("💡 開工前請先點擊「🔊 測試音效」解鎖瀏覽器聲音。")
 
 show_last_checking()
+
+# 在右側畫面與手動同步執行完畢後，立刻讀取最新狀態並更新左側紅框
+if not IS_CLOUD_ENV and is_admin_logged_in and api_err_placeholder is not None:
+    latest_sched = get_scheduler_status()
+    failed_401_stores = _extract_401_failed_stores(latest_sched.get("last_error", ""))
+    if failed_401_stores:
+        api_err_placeholder.error(
+            f"🚨 **API 連線失敗 (HTTP 401)**：\n\n"
+            f"{'、'.join(failed_401_stores)}"
+        )
+    else:
+        api_err_placeholder.empty()
 # standalone_lc.py
